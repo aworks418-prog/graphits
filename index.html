@@ -1,0 +1,1763 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Graffiti Studio Pro — Community Edition</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --primary: #667eea;
+            --secondary: #764ba2;
+            --accent: #f093fb;
+            --bg: #0a0a0f;
+            --surface: rgba(20, 20, 35, 0.85);
+            --border: rgba(255,255,255,0.08);
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Outfit', sans-serif; }
+        body { background: var(--bg); color: #fff; overflow: hidden; height: 100vh; width: 100vw; }
+
+        /* Glass */
+        .glass {
+            background: var(--surface);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--border);
+        }
+        .glass-strong {
+            background: rgba(15, 15, 30, 0.95);
+            backdrop-filter: blur(30px);
+            border: 1px solid rgba(255,255,255,0.12);
+        }
+
+        /* Gradients */
+        .gradient-text {
+            background: linear-gradient(135deg, #667eea, #764ba2, #f093fb);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .gradient-bg {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+        }
+
+        /* Animations */
+        @keyframes slideInRight { from { transform: translateX(100%); } to { transform: translateX(0); } }
+        @keyframes fadeIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
+        @keyframes float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+
+        .animate-slide-in { animation: slideInRight 0.3s ease-out; }
+        .animate-fade-in { animation: fadeIn 0.3s ease-out; }
+        .animate-float { animation: float 3s ease-in-out infinite; }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 3px; }
+
+        /* Tool buttons */
+        .tool-btn {
+            transition: all 0.2s;
+            position: relative;
+            cursor: pointer;
+        }
+        .tool-btn:hover { transform: translateY(-2px); background: rgba(255,255,255,0.1); }
+        .tool-btn.active {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            box-shadow: 0 0 20px rgba(102,126,234,0.4);
+        }
+
+        /* Color swatches */
+        .color-swatch {
+            width: 28px; height: 28px;
+            border-radius: 50%;
+            cursor: pointer;
+            border: 2px solid transparent;
+            transition: all 0.2s;
+        }
+        .color-swatch:hover { transform: scale(1.2); }
+        .color-swatch.active { border-color: #fff; box-shadow: 0 0 10px currentColor; }
+
+        /* Range slider */
+        input[type=range] {
+            -webkit-appearance: none;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            height: 6px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 3px;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 18px; height: 18px;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            border-radius: 50%;
+            margin-top: -6px;
+            cursor: pointer;
+            box-shadow: 0 0 10px rgba(102,126,234,0.5);
+        }
+
+        /* Right panel (M365 style) */
+        .right-panel {
+            position: fixed;
+            top: 0; right: 0;
+            width: 320px;
+            height: 100vh;
+            z-index: 1000;
+            transform: translateX(100%);
+            transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .right-panel.open { transform: translateX(0); }
+        .right-panel-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.5);
+            z-index: 999;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s;
+        }
+        .right-panel-overlay.open { opacity: 1; pointer-events: all; }
+
+        /* Community cards */
+        .art-card {
+            transition: all 0.3s;
+            cursor: pointer;
+        }
+        .art-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 30px rgba(102,126,234,0.2);
+        }
+
+        /* Modal */
+        .modal-overlay {
+            background: rgba(0,0,0,0.8);
+            backdrop-filter: blur(10px);
+        }
+
+        /* Toast */
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%) translateY(100px);
+            background: rgba(20,20,35,0.95);
+            backdrop-filter: blur(10px);
+            padding: 12px 24px;
+            border-radius: 12px;
+            border: 1px solid rgba(255,255,255,0.1);
+            z-index: 9999;
+            transition: transform 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .toast.show { transform: translateX(-50%) translateY(0); }
+
+        /* Canvas */
+        #mainCanvas { cursor: crosshair; touch-action: none; }
+
+        /* Mobile */
+        @media (max-width: 768px) {
+            .sidebar { width: 56px !important; }
+            .sidebar .label { display: none; }
+            .right-panel { width: 100%; }
+        }
+        @media (min-width: 769px) and (max-width: 1024px) {
+            .sidebar { width: 64px !important; }
+            .sidebar .label { display: none; }
+        }
+
+        /* Password strength */
+        .strength-weak { color: #ef4444; }
+        .strength-medium { color: #f59e0b; }
+        .strength-strong { color: #22c55e; }
+
+        /* Community grid */
+        .community-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 20px;
+        }
+        @media (max-width: 640px) {
+            .community-grid { grid-template-columns: 1fr; }
+        }
+
+        /* Sticker picker */
+        .sticker-btn {
+            font-size: 2rem;
+            cursor: pointer;
+            transition: transform 0.2s;
+            padding: 5px;
+        }
+        .sticker-btn:hover { transform: scale(1.3); }
+
+        /* Layer item */
+        .layer-item {
+            transition: all 0.2s;
+            cursor: pointer;
+        }
+        .layer-item:hover { background: rgba(255,255,255,0.05); }
+        .layer-item.active {
+            background: rgba(102,126,234,0.2);
+            border-left: 3px solid #667eea;
+        }
+
+        /* Notification badge */
+        .badge {
+            position: absolute;
+            top: -5px; right: -5px;
+            background: #ef4444;
+            color: white;
+            font-size: 10px;
+            width: 18px; height: 18px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+        }
+
+        /* Toggle switch */
+        .toggle {
+            width: 44px; height: 24px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 12px;
+            position: relative;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .toggle.active { background: #667eea; }
+        .toggle::after {
+            content: '';
+            position: absolute;
+            width: 20px; height: 20px;
+            background: white;
+            border-radius: 50%;
+            top: 2px; left: 2px;
+            transition: transform 0.2s;
+        }
+        .toggle.active::after { transform: translateX(20px); }
+    </style>
+<base target="_blank">
+</head>
+<body>
+
+    <!-- ===== AUTH MODAL ===== -->
+    <div id="authModal" class="fixed inset-0 modal-overlay z-50 flex items-center justify-center p-4">
+        <div class="glass-strong rounded-3xl p-8 max-w-md w-full animate-float">
+            <div class="text-center mb-8">
+                <div class="text-5xl mb-3">🎨</div>
+                <h1 class="text-3xl font-bold gradient-text mb-2">Graffiti Studio</h1>
+                <p class="text-gray-400 text-sm">Komunita street artistov</p>
+            </div>
+
+            <!-- Tabs -->
+            <div class="flex bg-black/20 rounded-xl p-1 mb-6">
+                <button onclick="switchAuth('login')" id="tabLogin" class="flex-1 py-2.5 rounded-lg text-sm font-medium transition-all bg-gradient-to-r from-purple-600 to-pink-600 text-white">Prihlásiť sa</button>
+                <button onclick="switchAuth('register')" id="tabRegister" class="flex-1 py-2.5 rounded-lg text-sm font-medium transition-all text-gray-400 hover:text-white">Registrovať</button>
+            </div>
+
+            <!-- Login -->
+            <div id="loginForm">
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-xs text-gray-400 uppercase tracking-wider mb-1">Používateľské meno</label>
+                        <input type="text" id="loginUsername" placeholder="Tvoje meno" class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder-gray-500 focus:outline-none focus:border-purple-500 transition">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-gray-400 uppercase tracking-wider mb-1">Heslo</label>
+                        <input type="password" id="loginPassword" placeholder="••••••••" class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder-gray-500 focus:outline-none focus:border-purple-500 transition">
+                    </div>
+                    <button onclick="login()" class="w-full gradient-bg hover:opacity-90 text-white font-semibold py-3 rounded-xl transition transform hover:scale-[1.02]">
+                        Prihlásiť sa
+                    </button>
+                </div>
+            </div>
+
+            <!-- Register -->
+            <div id="registerForm" class="hidden">
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-xs text-gray-400 uppercase tracking-wider mb-1">Používateľské meno</label>
+                        <input type="text" id="regUsername" placeholder="Unikátne meno" class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder-gray-500 focus:outline-none focus:border-purple-500 transition">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-gray-400 uppercase tracking-wider mb-1">Heslo</label>
+                        <input type="password" id="regPassword" placeholder="Min. 8 znakov" oninput="checkPasswordStrength()" class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder-gray-500 focus:outline-none focus:border-purple-500 transition">
+                        <div id="passwordStrength" class="mt-1 text-xs"></div>
+                    </div>
+                    <div>
+                        <label class="block text-xs text-gray-400 uppercase tracking-wider mb-1">Potvrď heslo</label>
+                        <input type="password" id="regPassword2" placeholder="Zopakuj heslo" class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder-gray-500 focus:outline-none focus:border-purple-500 transition">
+                    </div>
+                    <button onclick="register()" class="w-full gradient-bg hover:opacity-90 text-white font-semibold py-3 rounded-xl transition transform hover:scale-[1.02]">
+                        Vytvoriť účet
+                    </button>
+                </div>
+            </div>
+
+            <div class="mt-6 text-center">
+                <button onclick="continueAsGuest()" class="text-gray-500 hover:text-gray-300 text-sm underline">Pokračovať ako hosť (obmedzené)</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== RIGHT PANEL (M365 Style) ===== -->
+    <div id="rightPanelOverlay" class="right-panel-overlay" onclick="toggleRightPanel()"></div>
+    <div id="rightPanel" class="right-panel glass-strong">
+        <div class="h-full flex flex-col">
+            <!-- Header -->
+            <div class="p-6 border-b border-white/10 flex items-center justify-between">
+                <h2 class="text-xl font-bold">Moje konto</h2>
+                <button onclick="toggleRightPanel()" class="w-10 h-10 rounded-full hover:bg-white/10 flex items-center justify-center">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+
+            <!-- User Info -->
+            <div class="p-6 border-b border-white/10">
+                <div class="flex items-center gap-4">
+                    <div class="w-16 h-16 rounded-full gradient-bg flex items-center justify-center text-2xl font-bold" id="panelAvatar">G</div>
+                    <div>
+                        <h3 class="font-bold text-lg" id="panelUsername">Guest</h3>
+                        <p class="text-sm text-gray-400" id="panelRole">Hosť</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Menu Items -->
+            <div class="flex-1 overflow-y-auto p-4 space-y-2">
+                <button onclick="showMyProjects()" class="w-full text-left px-4 py-3 rounded-xl hover:bg-white/5 transition flex items-center gap-3">
+                    <i class="fas fa-folder-open text-purple-400 w-5"></i>
+                    <span>Moje projekty</span>
+                    <span class="ml-auto text-xs bg-purple-500/20 text-purple-300 px-2 py-0.5 rounded-full" id="myProjectsCount">0</span>
+                </button>
+                <button onclick="showCommunity()" class="w-full text-left px-4 py-3 rounded-xl hover:bg-white/5 transition flex items-center gap-3">
+                    <i class="fas fa-users text-pink-400 w-5"></i>
+                    <span>Komunita</span>
+                    <span class="ml-auto text-xs bg-pink-500/20 text-pink-300 px-2 py-0.5 rounded-full" id="communityCount">0</span>
+                </button>
+                <button onclick="showNotifications()" class="w-full text-left px-4 py-3 rounded-xl hover:bg-white/5 transition flex items-center gap-3 relative">
+                    <i class="fas fa-bell text-yellow-400 w-5"></i>
+                    <span>Notifikácie</span>
+                    <span class="badge" id="notifBadge" style="display:none;">0</span>
+                </button>
+                <button onclick="showSettings()" class="w-full text-left px-4 py-3 rounded-xl hover:bg-white/5 transition flex items-center gap-3">
+                    <i class="fas fa-cog text-gray-400 w-5"></i>
+                    <span>Nastavenia</span>
+                </button>
+
+                <div class="h-px bg-white/10 my-2"></div>
+
+                <button onclick="toggleSound()" class="w-full text-left px-4 py-3 rounded-xl hover:bg-white/5 transition flex items-center gap-3">
+                    <i class="fas fa-volume-up text-blue-400 w-5" id="soundIcon"></i>
+                    <span>Zvuky</span>
+                    <div class="ml-auto toggle active" id="soundTogglePanel" onclick="event.stopPropagation(); toggleSound()"></div>
+                </button>
+                <button onclick="toggleTheme()" class="w-full text-left px-4 py-3 rounded-xl hover:bg-white/5 transition flex items-center gap-3">
+                    <i class="fas fa-moon text-indigo-400 w-5"></i>
+                    <span>Tmavý režim</span>
+                    <div class="ml-auto toggle active" id="themeTogglePanel" onclick="event.stopPropagation(); toggleTheme()"></div>
+                </button>
+
+                <div class="h-px bg-white/10 my-2"></div>
+
+                <div class="px-4 py-2">
+                    <p class="text-xs text-gray-500 uppercase tracking-wider mb-2">Štatistiky</p>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div class="bg-white/5 rounded-lg p-3 text-center">
+                            <div class="text-2xl font-bold text-purple-400" id="statProjects">0</div>
+                            <div class="text-xs text-gray-400">Projektov</div>
+                        </div>
+                        <div class="bg-white/5 rounded-lg p-3 text-center">
+                            <div class="text-2xl font-bold text-pink-400" id="statShared">0</div>
+                            <div class="text-xs text-gray-400">Zdieľaní</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Footer -->
+            <div class="p-4 border-t border-white/10">
+                <button onclick="logout()" class="w-full py-3 rounded-xl bg-red-500/20 hover:bg-red-500/30 text-red-400 transition flex items-center justify-center gap-2">
+                    <i class="fas fa-sign-out-alt"></i> Odhlásiť sa
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== MAIN APP ===== -->
+    <div id="app" class="hidden h-screen flex flex-col">
+        <!-- TOP BAR -->
+        <header class="glass h-14 flex items-center justify-between px-4 z-40">
+            <div class="flex items-center gap-3">
+                <button onclick="toggleLeftSidebar()" class="lg:hidden w-9 h-9 rounded-lg hover:bg-white/10 flex items-center justify-center">
+                    <i class="fas fa-bars"></i>
+                </button>
+                <div class="text-xl">🎨</div>
+                <h1 class="text-lg font-bold gradient-text hidden sm:block">Graffiti Studio</h1>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <button onclick="newProject()" class="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 transition text-sm">
+                    <i class="fas fa-plus"></i> <span class="label">Nový</span>
+                </button>
+                <button onclick="saveProject()" class="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 transition text-sm">
+                    <i class="fas fa-save"></i> <span class="label">Uložiť</span>
+                </button>
+                <button onclick="exportImage()" class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 transition text-sm">
+                    <i class="fas fa-download"></i> <span class="label hidden sm:inline">Export</span>
+                </button>
+                <button onclick="publishToCommunity()" class="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-gradient-to-r from-purple-600/30 to-pink-600/30 hover:from-purple-600/50 hover:to-pink-600/50 transition text-sm">
+                    <i class="fas fa-cloud-upload-alt"></i> <span class="label">Publikovať</span>
+                </button>
+
+                <div class="h-6 w-px bg-white/10 mx-1"></div>
+
+                <button onclick="toggleRightPanel()" class="flex items-center gap-2 px-3 py-1.5 rounded-lg hover:bg-white/10 transition text-sm relative">
+                    <div class="w-8 h-8 rounded-full gradient-bg flex items-center justify-center text-xs font-bold" id="headerAvatar">G</div>
+                    <span class="hidden md:block font-medium" id="headerUsername">Guest</span>
+                    <span class="badge" id="headerBadge" style="display:none;">0</span>
+                </button>
+            </div>
+        </header>
+
+        <div class="flex flex-1 overflow-hidden">
+            <!-- LEFT SIDEBAR -->
+            <aside id="leftSidebar" class="sidebar glass w-20 flex flex-col items-center py-3 gap-1.5 z-30 transition-all overflow-y-auto">
+                <div class="tool-btn active w-11 h-11 rounded-xl flex items-center justify-center text-lg" data-tool="brush" onclick="setTool('brush')" title="Štetec">
+                    <i class="fas fa-paint-brush"></i>
+                </div>
+                <div class="tool-btn w-11 h-11 rounded-xl flex items-center justify-center text-lg glass" data-tool="pencil" onclick="setTool('pencil')" title="Ceruzka">
+                    <i class="fas fa-pencil-alt"></i>
+                </div>
+                <div class="tool-btn w-11 h-11 rounded-xl flex items-center justify-center text-lg glass" data-tool="spray" onclick="setTool('spray')" title="Sprej">
+                    <i class="fas fa-spray-can"></i>
+                </div>
+                <div class="tool-btn w-11 h-11 rounded-xl flex items-center justify-center text-lg glass" data-tool="marker" onclick="setTool('marker')" title="Zvýrazňovač">
+                    <i class="fas fa-highlighter"></i>
+                </div>
+                <div class="tool-btn w-11 h-11 rounded-xl flex items-center justify-center text-lg glass" data-tool="neon" onclick="setTool('neon')" title="Neón">
+                    <i class="fas fa-bolt"></i>
+                </div>
+                <div class="tool-btn w-11 h-11 rounded-xl flex items-center justify-center text-lg glass" data-tool="eraser" onclick="setTool('eraser')" title="Guma">
+                    <i class="fas fa-eraser"></i>
+                </div>
+                <div class="tool-btn w-11 h-11 rounded-xl flex items-center justify-center text-lg glass" data-tool="fill" onclick="setTool('fill')" title="Výplň">
+                    <i class="fas fa-fill-drip"></i>
+                </div>
+                <div class="tool-btn w-11 h-11 rounded-xl flex items-center justify-center text-lg glass" data-tool="text" onclick="setTool('text')" title="Text">
+                    <i class="fas fa-font"></i>
+                </div>
+                <div class="tool-btn w-11 h-11 rounded-xl flex items-center justify-center text-lg glass" data-tool="sticker" onclick="setTool('sticker')" title="Nálepky">
+                    <i class="fas fa-smile"></i>
+                </div>
+                <div class="tool-btn w-11 h-11 rounded-xl flex items-center justify-center text-lg glass" data-tool="shape" onclick="setTool('shape')" title="Tvary">
+                    <i class="fas fa-shapes"></i>
+                </div>
+                <div class="tool-btn w-11 h-11 rounded-xl flex items-center justify-center text-lg glass" data-tool="blur" onclick="setTool('blur')" title="Rozmazanie">
+                    <i class="fas fa-tint"></i>
+                </div>
+                <div class="tool-btn w-11 h-11 rounded-xl flex items-center justify-center text-lg glass" data-tool="pixel" onclick="setTool('pixel')" title="Pixel art">
+                    <i class="fas fa-th"></i>
+                </div>
+                <div class="tool-btn w-11 h-11 rounded-xl flex items-center justify-center text-lg glass" data-tool="glitter" onclick="setTool('glitter')" title="Glitre">
+                    <i class="fas fa-star"></i>
+                </div>
+
+                <div class="flex-1"></div>
+
+                <div class="tool-btn w-11 h-11 rounded-xl flex items-center justify-center text-lg glass" onclick="undo()" title="Späť (Ctrl+Z)">
+                    <i class="fas fa-undo"></i>
+                </div>
+                <div class="tool-btn w-11 h-11 rounded-xl flex items-center justify-center text-lg glass" onclick="redo()" title="Dopredu (Ctrl+Y)">
+                    <i class="fas fa-redo"></i>
+                </div>
+                <div class="tool-btn w-11 h-11 rounded-xl flex items-center justify-center text-lg bg-red-500/20 text-red-400" onclick="clearCanvas()" title="Vymazať">
+                    <i class="fas fa-trash"></i>
+                </div>
+            </aside>
+
+            <!-- CANVAS AREA -->
+            <main class="flex-1 relative bg-[#0f0f1a] overflow-hidden" id="canvasContainer">
+                <canvas id="mainCanvas"></canvas>
+
+                <!-- Sticker Picker -->
+                <div id="stickerPicker" class="hidden absolute bottom-20 left-1/2 -translate-x-1/2 glass rounded-2xl p-4 grid grid-cols-6 gap-2 max-w-xs z-20">
+                    <div class="sticker-btn" onclick="placeSticker('🔥')">🔥</div>
+                    <div class="sticker-btn" onclick="placeSticker('💯')">💯</div>
+                    <div class="sticker-btn" onclick="placeSticker('⭐')">⭐</div>
+                    <div class="sticker-btn" onclick="placeSticker('💀')">💀</div>
+                    <div class="sticker-btn" onclick="placeSticker('🚀')">🚀</div>
+                    <div class="sticker-btn" onclick="placeSticker('🌈')">🌈</div>
+                    <div class="sticker-btn" onclick="placeSticker('⚡')">⚡</div>
+                    <div class="sticker-btn" onclick="placeSticker('💎')">💎</div>
+                    <div class="sticker-btn" onclick="placeSticker('🎯')">🎯</div>
+                    <div class="sticker-btn" onclick="placeSticker('🎨')">🎨</div>
+                    <div class="sticker-btn" onclick="placeSticker('✨')">✨</div>
+                    <div class="sticker-btn" onclick="placeSticker('🎭')">🎭</div>
+                    <div class="sticker-btn" onclick="placeSticker('🌙')">🌙</div>
+                    <div class="sticker-btn" onclick="placeSticker('☀️')">☀️</div>
+                    <div class="sticker-btn" onclick="placeSticker('💜')">💜</div>
+                    <div class="sticker-btn" onclick="placeSticker('🖤')">🖤</div>
+                    <div class="sticker-btn" onclick="placeSticker('🤍')">🤍</div>
+                    <div class="sticker-btn" onclick="placeSticker('💚')">💚</div>
+                </div>
+
+                <!-- Shape Picker -->
+                <div id="shapePicker" class="hidden absolute bottom-20 left-1/2 -translate-x-1/2 glass rounded-2xl p-3 flex gap-2 z-20">
+                    <button onclick="setShape('rect')" class="w-9 h-9 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center"><i class="far fa-square"></i></button>
+                    <button onclick="setShape('circle')" class="w-9 h-9 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center"><i class="far fa-circle"></i></button>
+                    <button onclick="setShape('triangle')" class="w-9 h-9 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center"><i class="fas fa-play fa-rotate-270"></i></button>
+                    <button onclick="setShape('line')" class="w-9 h-9 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center"><i class="fas fa-minus"></i></button>
+                    <button onclick="setShape('arrow')" class="w-9 h-9 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center"><i class="fas fa-long-arrow-alt-right"></i></button>
+                    <button onclick="setShape('heart')" class="w-9 h-9 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center"><i class="far fa-heart"></i></button>
+                    <button onclick="setShape('star')" class="w-9 h-9 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center"><i class="far fa-star"></i></button>
+                </div>
+
+                <!-- Bottom Tool Options -->
+                <div class="absolute bottom-4 left-1/2 -translate-x-1/2 glass rounded-2xl px-6 py-3 flex items-center gap-6 z-20">
+                    <div class="flex items-center gap-3">
+                        <span class="text-xs text-gray-400">Veľkosť</span>
+                        <input type="range" id="brushSize" min="1" max="100" value="5" class="w-24" oninput="updateBrushSize(this.value)">
+                        <div id="brushPreview" class="w-2 h-2 rounded-full bg-white"></div>
+                    </div>
+                    <div class="w-px h-6 bg-white/10"></div>
+                    <div class="flex items-center gap-3">
+                        <span class="text-xs text-gray-400">Priehľadnosť</span>
+                        <input type="range" id="opacity" min="1" max="100" value="100" class="w-20" oninput="updateOpacity(this.value)">
+                    </div>
+                </div>
+
+                <!-- Zoom Controls -->
+                <div class="absolute bottom-4 right-4 glass rounded-xl p-2 flex flex-col gap-1 z-20">
+                    <button onclick="zoomIn()" class="w-8 h-8 rounded-lg hover:bg-white/10 flex items-center justify-center text-xs"><i class="fas fa-plus"></i></button>
+                    <span id="zoomLevel" class="text-xs text-center text-gray-400">100%</span>
+                    <button onclick="zoomOut()" class="w-8 h-8 rounded-lg hover:bg-white/10 flex items-center justify-center text-xs"><i class="fas fa-minus"></i></button>
+                    <button onclick="resetZoom()" class="w-8 h-8 rounded-lg hover:bg-white/10 flex items-center justify-center text-xs"><i class="fas fa-compress"></i></button>
+                </div>
+            </main>
+
+            <!-- RIGHT SIDEBAR -->
+            <aside class="sidebar glass w-64 hidden lg:flex flex-col z-30 overflow-y-auto">
+                <div class="p-4 border-b border-white/10">
+                    <h3 class="text-xs text-gray-400 uppercase tracking-wider mb-3">Farby</h3>
+                    <div class="grid grid-cols-5 gap-2 mb-3" id="colorPalette"></div>
+                    <div class="flex items-center gap-2">
+                        <input type="color" id="customColor" value="#ffffff" onchange="setColor(this.value)" class="w-8 h-8 rounded cursor-pointer bg-transparent border-0">
+                        <span class="text-xs text-gray-500" id="colorHex">#FFFFFF</span>
+                    </div>
+                </div>
+
+                <div class="p-4 border-b border-white/10 flex-1">
+                    <div class="flex items-center justify-between mb-3">
+                        <h3 class="text-xs text-gray-400 uppercase tracking-wider">Vrstvy</h3>
+                        <button onclick="addLayer()" class="w-6 h-6 rounded bg-white/10 hover:bg-white/20 flex items-center justify-center text-xs"><i class="fas fa-plus"></i></button>
+                    </div>
+                    <div id="layersList" class="space-y-1"></div>
+                </div>
+
+                <div class="p-4">
+                    <h3 class="text-xs text-gray-400 uppercase tracking-wider mb-3">Pozadie</h3>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button onclick="setBg('#1a1a2e')" class="h-8 rounded-lg bg-[#1a1a2e] border border-white/20"></button>
+                        <button onclick="setBg('#0a0a0a')" class="h-8 rounded-lg bg-[#0a0a0a] border border-white/20"></button>
+                        <button onclick="setBg('#ffffff')" class="h-8 rounded-lg bg-white border border-white/20"></button>
+                        <button onclick="setBg('#2d1b4e')" class="h-8 rounded-lg bg-[#2d1b4e] border border-white/20"></button>
+                        <button onclick="setBg('#1a3a3a')" class="h-8 rounded-lg bg-[#1a3a3a] border border-white/20"></button>
+                        <button onclick="setBg('#3a1a1a')" class="h-8 rounded-lg bg-[#3a1a1a] border border-white/20"></button>
+                    </div>
+                </div>
+            </aside>
+        </div>
+    </div>
+
+    <!-- ===== COMMUNITY MODAL ===== -->
+    <div id="communityModal" class="fixed inset-0 modal-overlay z-50 hidden flex items-center justify-center p-4">
+        <div class="glass-strong rounded-3xl w-full max-w-6xl max-h-[90vh] flex flex-col animate-fade-in">
+            <div class="p-6 border-b border-white/10 flex items-center justify-between">
+                <div>
+                    <h2 class="text-2xl font-bold gradient-text">Komunita</h2>
+                    <p class="text-sm text-gray-400 mt-1">Objavuj a inšpiruj sa prácou ostatných</p>
+                </div>
+                <div class="flex items-center gap-3">
+                    <select id="communityFilter" onchange="filterCommunity()" class="bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none">
+                        <option value="newest">Najnovšie</option>
+                        <option value="popular">Najpopulárnejšie</option>
+                        <option value="mine">Moje diela</option>
+                    </select>
+                    <button onclick="closeCommunityModal()" class="w-10 h-10 rounded-full hover:bg-white/10 flex items-center justify-center">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+            </div>
+            <div class="flex-1 overflow-y-auto p-6">
+                <div id="communityGrid" class="community-grid"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== PUBLISH MODAL ===== -->
+    <div id="publishModal" class="fixed inset-0 modal-overlay z-50 hidden flex items-center justify-center p-4">
+        <div class="glass-strong rounded-3xl p-8 max-w-lg w-full animate-fade-in">
+            <h2 class="text-2xl font-bold gradient-text mb-2">Publikovať do komunity</h2>
+            <p class="text-gray-400 text-sm mb-6">Tvoje dielo bude viditeľné pre všetkých používateľov</p>
+
+            <div class="mb-4">
+                <img id="publishPreview" class="w-full h-48 object-cover rounded-xl bg-black/20 mb-4">
+            </div>
+
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-xs text-gray-400 uppercase tracking-wider mb-1">Názov diela</label>
+                    <input type="text" id="publishTitle" placeholder="Napr. Nočné mesto" class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder-gray-500 focus:outline-none focus:border-purple-500">
+                </div>
+                <div>
+                    <label class="block text-xs text-gray-400 uppercase tracking-wider mb-1">Popis</label>
+                    <textarea id="publishDesc" rows="2" placeholder="Krátky popis tvojho diela..." class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder-gray-500 focus:outline-none focus:border-purple-500 resize-none"></textarea>
+                </div>
+                <div>
+                    <label class="block text-xs text-gray-400 uppercase tracking-wider mb-1">Tagy</label>
+                    <input type="text" id="publishTags" placeholder="graffiti, art, street..." class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder-gray-500 focus:outline-none focus:border-purple-500">
+                </div>
+            </div>
+
+            <div class="flex gap-3 mt-6">
+                <button onclick="closePublishModal()" class="flex-1 py-3 rounded-xl bg-white/5 hover:bg-white/10 transition">Zrušiť</button>
+                <button onclick="confirmPublish()" class="flex-1 py-3 rounded-xl gradient-bg hover:opacity-90 text-white font-semibold transition">Publikovať</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== VIEW ART MODAL ===== -->
+    <div id="viewArtModal" class="fixed inset-0 modal-overlay z-50 hidden flex items-center justify-center p-4">
+        <div class="glass-strong rounded-3xl w-full max-w-4xl max-h-[90vh] flex flex-col animate-fade-in">
+            <div class="p-4 border-b border-white/10 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-full gradient-bg flex items-center justify-center font-bold" id="viewArtAvatar">A</div>
+                    <div>
+                        <h3 class="font-bold" id="viewArtAuthor">Autor</h3>
+                        <p class="text-xs text-gray-400" id="viewArtDate">Dátum</p>
+                    </div>
+                </div>
+                <button onclick="closeViewArtModal()" class="w-10 h-10 rounded-full hover:bg-white/10 flex items-center justify-center">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="flex-1 overflow-y-auto p-6">
+                <img id="viewArtImage" class="w-full rounded-xl mb-4">
+                <h2 class="text-xl font-bold mb-2" id="viewArtTitle">Názov</h2>
+                <p class="text-gray-400 mb-4" id="viewArtDesc">Popis</p>
+                <div class="flex flex-wrap gap-2 mb-4" id="viewArtTags"></div>
+            </div>
+            <div class="p-4 border-t border-white/10 flex gap-3">
+                <button onclick="downloadViewedArt()" class="flex-1 py-3 rounded-xl bg-white/5 hover:bg-white/10 transition flex items-center justify-center gap-2">
+                    <i class="fas fa-download"></i> Stiahnuť
+                </button>
+                <button onclick="remixArt()" class="flex-1 py-3 rounded-xl gradient-bg hover:opacity-90 text-white font-semibold transition flex items-center justify-center gap-2">
+                    <i class="fas fa-magic"></i> Upraviť / Remix
+                </button>
+                <button onclick="likeArt()" id="likeBtn" class="px-4 py-3 rounded-xl bg-white/5 hover:bg-pink-500/20 hover:text-pink-400 transition">
+                    <i class="far fa-heart"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== MY PROJECTS MODAL ===== -->
+    <div id="myProjectsModal" class="fixed inset-0 modal-overlay z-50 hidden flex items-center justify-center p-4">
+        <div class="glass-strong rounded-3xl w-full max-w-5xl max-h-[90vh] flex flex-col animate-fade-in">
+            <div class="p-6 border-b border-white/10 flex items-center justify-between">
+                <h2 class="text-2xl font-bold gradient-text">Moje projekty</h2>
+                <button onclick="closeMyProjectsModal()" class="w-10 h-10 rounded-full hover:bg-white/10 flex items-center justify-center"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="flex-1 overflow-y-auto p-6">
+                <div id="myProjectsGrid" class="community-grid"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== SETTINGS MODAL ===== -->
+    <div id="settingsModal" class="fixed inset-0 modal-overlay z-50 hidden flex items-center justify-center p-4">
+        <div class="glass-strong rounded-3xl p-8 max-w-md w-full animate-fade-in">
+            <h2 class="text-2xl font-bold gradient-text mb-6">Nastavenia</h2>
+            <div class="space-y-4">
+                <div class="flex items-center justify-between p-3 rounded-xl bg-white/5">
+                    <div class="flex items-center gap-3">
+                        <i class="fas fa-volume-up text-blue-400"></i>
+                        <span>Zvukové efekty</span>
+                    </div>
+                    <div class="toggle active" id="settingsSound" onclick="toggleSettingSound()"></div>
+                </div>
+                <div class="flex items-center justify-between p-3 rounded-xl bg-white/5">
+                    <div class="flex items-center gap-3">
+                        <i class="fas fa-moon text-indigo-400"></i>
+                        <span>Tmavý režim</span>
+                    </div>
+                    <div class="toggle active" id="settingsTheme" onclick="toggleSettingTheme()"></div>
+                </div>
+                <div class="flex items-center justify-between p-3 rounded-xl bg-white/5">
+                    <div class="flex items-center gap-3">
+                        <i class="fas fa-bell text-yellow-400"></i>
+                        <span>Notifikácie</span>
+                    </div>
+                    <div class="toggle active" id="settingsNotif" onclick="toggleSettingNotif()"></div>
+                </div>
+                <div class="flex items-center justify-between p-3 rounded-xl bg-white/5">
+                    <div class="flex items-center gap-3">
+                        <i class="fas fa-magic text-purple-400"></i>
+                        <span>Auto-save</span>
+                    </div>
+                    <div class="toggle active" id="settingsAutosave" onclick="toggleSettingAutosave()"></div>
+                </div>
+            </div>
+            <button onclick="closeSettingsModal()" class="w-full mt-6 py-3 rounded-xl bg-white/5 hover:bg-white/10 transition">Zavrieť</button>
+        </div>
+    </div>
+
+    <!-- ===== TEXT INPUT MODAL ===== -->
+    <div id="textModal" class="fixed inset-0 modal-overlay z-50 hidden flex items-center justify-center p-4">
+        <div class="glass-strong rounded-2xl p-6 max-w-sm w-full">
+            <h3 class="text-lg font-bold mb-4">Pridať text</h3>
+            <input type="text" id="textInput" placeholder="Napíš niečo..." class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder-gray-500 focus:outline-none focus:border-purple-500 mb-4">
+            <div class="flex gap-2">
+                <button onclick="cancelText()" class="flex-1 py-2 rounded-xl bg-white/5 hover:bg-white/10 transition">Zrušiť</button>
+                <button onclick="confirmText()" class="flex-1 py-2 rounded-xl gradient-bg text-white transition">Pridať</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== TOAST ===== -->
+    <div id="toast" class="toast">
+        <i class="fas fa-check-circle text-green-400"></i>
+        <span id="toastMsg">Hotovo!</span>
+    </div>
+
+    <script>
+
+        // ==================== STATE ====================
+        let currentUser = null;
+        let isGuest = false;
+        let soundEnabled = true;
+        let currentTool = 'brush';
+        let currentColor = '#ffffff';
+        let currentSize = 5;
+        let currentOpacity = 1;
+        let currentShape = 'rect';
+        let isDrawing = false;
+        let startX, startY;
+        let undoStack = [];
+        let redoStack = [];
+        let canvas, ctx;
+        let textPosition = null;
+        let zoom = 1;
+        let communityPosts = [];
+        let likedPosts = new Set();
+        let viewedArt = null;
+        let layers = [{name: 'Vrstva 1', visible: true}];
+        let currentLayer = 0;
+
+        // ==================== INIT ====================
+        window.onload = function() {
+            canvas = document.getElementById('mainCanvas');
+            ctx = canvas.getContext('2d');
+            resizeCanvas();
+            window.addEventListener('resize', resizeCanvas);
+
+            // Load saved session
+            const savedUser = localStorage.getItem('graffiti_user');
+            const savedCommunity = localStorage.getItem('graffiti_community');
+            if (savedCommunity) communityPosts = JSON.parse(savedCommunity);
+            if (savedUser) {
+                currentUser = JSON.parse(savedUser);
+                showApp();
+            }
+
+            initAudio();
+            setupCanvasEvents();
+            initColorPalette();
+            updateLayersList();
+            updateStats();
+
+            // Demo data
+            if (communityPosts.length === 0) addDemoPosts();
+        };
+
+        function resizeCanvas() {
+            const container = document.getElementById('canvasContainer');
+            canvas.width = container.clientWidth;
+            canvas.height = container.clientHeight;
+            ctx.fillStyle = '#1a1a2e';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }
+
+        // ==================== AUDIO ====================
+        let synth, noiseSynth;
+        async function initAudio() {
+            try {
+                await Tone.start();
+                synth = new Tone.PolySynth(Tone.Synth).toDestination();
+                synth.volume.value = -12;
+                noiseSynth = new Tone.NoiseSynth({ noise: { type: 'pink' }, envelope: { attack: 0.005, decay: 0.1, sustain: 0 } }).toDestination();
+                noiseSynth.volume.value = -20;
+            } catch(e) {}
+        }
+
+        function playSound(type) {
+            if (!soundEnabled) return;
+            try {
+                if (type === 'draw') synth?.triggerAttackRelease(['C5'], '32n');
+                else if (type === 'spray') noiseSynth?.triggerAttackRelease('16n');
+                else if (type === 'click') synth?.triggerAttackRelease(['E5'], '64n');
+                else if (type === 'success') synth?.triggerAttackRelease(['C5','E5','G5'], '16n');
+                else if (type === 'error') synth?.triggerAttackRelease(['A3'], '8n');
+            } catch(e) {}
+        }
+
+        // ==================== AUTH ====================
+        function switchAuth(mode) {
+            document.getElementById('loginForm').classList.toggle('hidden', mode !== 'login');
+            document.getElementById('registerForm').classList.toggle('hidden', mode !== 'register');
+            document.getElementById('tabLogin').className = mode === 'login' ? 'flex-1 py-2.5 rounded-lg text-sm font-medium transition-all bg-gradient-to-r from-purple-600 to-pink-600 text-white' : 'flex-1 py-2.5 rounded-lg text-sm font-medium transition-all text-gray-400 hover:text-white';
+            document.getElementById('tabRegister').className = mode === 'register' ? 'flex-1 py-2.5 rounded-lg text-sm font-medium transition-all bg-gradient-to-r from-purple-600 to-pink-600 text-white' : 'flex-1 py-2.5 rounded-lg text-sm font-medium transition-all text-gray-400 hover:text-white';
+        }
+
+        function checkPasswordStrength() {
+            const pwd = document.getElementById('regPassword').value;
+            const strengthDiv = document.getElementById('passwordStrength');
+            let strength = 0;
+            if (pwd.length >= 8) strength++;
+            if (pwd.match(/[a-z]/) && pwd.match(/[A-Z]/)) strength++;
+            if (pwd.match(/[0-9]/)) strength++;
+            if (pwd.match(/[^a-zA-Z0-9]/)) strength++;
+
+            const levels = ['<span class="strength-weak">Príliš slabé</span>', '<span class="strength-weak">Slabé</span>', '<span class="strength-medium">Stredné</span>', '<span class="strength-strong">Silné</span>', '<span class="strength-strong">Veľmi silné</span>'];
+            strengthDiv.innerHTML = 'Sila hesla: ' + (levels[strength] || levels[0]);
+        }
+
+        function login() {
+            const username = document.getElementById('loginUsername').value.trim();
+            const password = document.getElementById('loginPassword').value;
+
+            if (!username || !password) {
+                showToast('Vyplň všetky polia!', 'error');
+                return;
+            }
+
+            const users = JSON.parse(localStorage.getItem('graffiti_users') || '[]');
+            const user = users.find(u => u.username === username && u.password === password);
+
+            if (user) {
+                currentUser = user;
+                localStorage.setItem('graffiti_user', JSON.stringify(user));
+                showApp();
+                showToast('Vitaj späť, ' + username + '!');
+            } else {
+                showToast('Nesprávne meno alebo heslo!', 'error');
+            }
+        }
+
+        function register() {
+            const username = document.getElementById('regUsername').value.trim();
+            const password = document.getElementById('regPassword').value;
+            const password2 = document.getElementById('regPassword2').value;
+
+            if (!username || !password || !password2) {
+                showToast('Vyplň všetky polia!', 'error');
+                return;
+            }
+            if (password !== password2) {
+                showToast('Heslá sa nezhodujú!', 'error');
+                return;
+            }
+            if (password.length < 8) {
+                showToast('Heslo musí mať aspoň 8 znakov!', 'error');
+                return;
+            }
+            if (!password.match(/[a-z]/) || !password.match(/[A-Z]/) || !password.match(/[0-9]/)) {
+                showToast('Heslo musí obsahovať veľké, malé písmená a číslice!', 'error');
+                return;
+            }
+
+            const users = JSON.parse(localStorage.getItem('graffiti_users') || '[]');
+            if (users.find(u => u.username === username)) {
+                showToast('Toto meno už existuje!', 'error');
+                return;
+            }
+
+            const newUser = { id: Date.now(), username, password, projects: [], shared: [], likes: [], joined: new Date().toISOString() };
+            users.push(newUser);
+            localStorage.setItem('graffiti_users', JSON.stringify(users));
+
+            currentUser = newUser;
+            localStorage.setItem('graffiti_user', JSON.stringify(newUser));
+            showApp();
+            showToast('Účet vytvorený! Vitaj, ' + username + '!');
+        }
+
+        function continueAsGuest() {
+            isGuest = true;
+            currentUser = { id: 'guest_' + Date.now(), username: 'Guest', projects: [], shared: [] };
+            showApp();
+            showToast('Demo režim — niektoré funkcie sú obmedzené');
+        }
+
+        function logout() {
+            currentUser = null;
+            isGuest = false;
+            localStorage.removeItem('graffiti_user');
+            toggleRightPanel();
+            document.getElementById('authModal').classList.remove('hidden');
+            document.getElementById('app').classList.add('hidden');
+            showToast('Odhlásený');
+        }
+
+        function showApp() {
+            document.getElementById('authModal').classList.add('hidden');
+            document.getElementById('app').classList.remove('hidden');
+            updateUserUI();
+            updateStats();
+        }
+
+        function updateUserUI() {
+            const name = currentUser?.username || 'Guest';
+            const initial = name.charAt(0).toUpperCase();
+            document.getElementById('headerUsername').textContent = name;
+            document.getElementById('headerAvatar').textContent = initial;
+            document.getElementById('panelUsername').textContent = name;
+            document.getElementById('panelAvatar').textContent = initial;
+            document.getElementById('panelRole').textContent = isGuest ? 'Hosť (obmedzené)' : 'Člen komunity';
+        }
+
+        // ==================== RIGHT PANEL ====================
+        function toggleRightPanel() {
+            document.getElementById('rightPanel').classList.toggle('open');
+            document.getElementById('rightPanelOverlay').classList.toggle('open');
+            updateStats();
+        }
+
+        // ==================== TOOLS ====================
+        function setTool(tool) {
+            currentTool = tool;
+            playSound('click');
+            document.querySelectorAll('.tool-btn[data-tool]').forEach(btn => btn.classList.remove('active'));
+            document.querySelector(`[data-tool="${tool}"]`)?.classList.add('active');
+
+            document.getElementById('stickerPicker').classList.toggle('hidden', tool !== 'sticker');
+            document.getElementById('shapePicker').classList.toggle('hidden', tool !== 'shape');
+
+            canvas.style.cursor = tool === 'text' ? 'text' : 'crosshair';
+        }
+
+        function setShape(shape) {
+            currentShape = shape;
+            playSound('click');
+        }
+
+        function setColor(color) {
+            currentColor = color;
+            document.getElementById('colorHex').textContent = color.toUpperCase();
+            document.getElementById('brushPreview').style.background = color;
+            document.querySelectorAll('.color-swatch').forEach(s => s.classList.remove('active'));
+            event.target.classList.add('active');
+        }
+
+        function updateBrushSize(size) {
+            currentSize = parseInt(size);
+            const preview = document.getElementById('brushPreview');
+            const px = Math.max(4, Math.min(32, currentSize));
+            preview.style.width = px + 'px';
+            preview.style.height = px + 'px';
+        }
+
+        function updateOpacity(val) {
+            currentOpacity = val / 100;
+        }
+
+        function setBg(color) {
+            document.getElementById('canvasContainer').style.background = color;
+            playSound('click');
+        }
+
+        function initColorPalette() {
+            const colors = ['#ffffff','#ff006e','#fb5607','#ffbe0b','#8338ec','#3a86ff','#06ffa5','#000000','#ff4081','#00e5ff','#22c55e','#f59e0b','#8b5cf6','#ec4899','#14b8a6'];
+            const palette = document.getElementById('colorPalette');
+            palette.innerHTML = '';
+            colors.forEach((color, i) => {
+                const div = document.createElement('div');
+                div.className = 'color-swatch' + (i === 0 ? ' active' : '');
+                div.style.backgroundColor = color;
+                div.onclick = () => setColor(color);
+                palette.appendChild(div);
+            });
+        }
+
+        // ==================== CANVAS EVENTS ====================
+        function setupCanvasEvents() {
+            canvas.addEventListener('mousedown', startDrawing);
+            canvas.addEventListener('mousemove', draw);
+            canvas.addEventListener('mouseup', stopDrawing);
+            canvas.addEventListener('mouseout', stopDrawing);
+            canvas.addEventListener('touchstart', e => { e.preventDefault(); startDrawing(e.touches[0]); }, {passive: false});
+            canvas.addEventListener('touchmove', e => { e.preventDefault(); draw(e.touches[0]); }, {passive: false});
+            canvas.addEventListener('touchend', stopDrawing);
+        }
+
+        function getPos(e) {
+            const rect = canvas.getBoundingClientRect();
+            return { x: (e.clientX - rect.left) / zoom, y: (e.clientY - rect.top) / zoom };
+        }
+
+        function startDrawing(e) {
+            if (currentTool === 'text') {
+                textPosition = getPos(e);
+                document.getElementById('textModal').classList.remove('hidden');
+                document.getElementById('textInput').focus();
+                return;
+            }
+            if (currentTool === 'sticker' || currentTool === 'shape') return;
+
+            isDrawing = true;
+            const pos = getPos(e);
+            startX = pos.x; startY = pos.y;
+
+            ctx.globalAlpha = currentOpacity;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+
+            if (currentTool === 'brush') {
+                ctx.beginPath(); ctx.moveTo(startX, startY);
+                ctx.strokeStyle = currentColor; ctx.lineWidth = currentSize; ctx.shadowBlur = 0;
+            } else if (currentTool === 'pencil') {
+                ctx.beginPath(); ctx.moveTo(startX, startY);
+                ctx.strokeStyle = currentColor; ctx.lineWidth = 1; ctx.globalAlpha = currentOpacity * 0.8;
+            } else if (currentTool === 'neon') {
+                ctx.beginPath(); ctx.moveTo(startX, startY);
+                ctx.strokeStyle = currentColor; ctx.lineWidth = currentSize;
+                ctx.shadowColor = currentColor; ctx.shadowBlur = 20;
+            } else if (currentTool === 'marker') {
+                ctx.beginPath(); ctx.moveTo(startX, startY);
+                ctx.strokeStyle = currentColor; ctx.lineWidth = currentSize * 2; ctx.globalAlpha = currentOpacity * 0.4;
+            } else if (currentTool === 'eraser') {
+                ctx.beginPath(); ctx.moveTo(startX, startY);
+                ctx.strokeStyle = document.getElementById('canvasContainer').style.background || '#0f0f1a';
+                ctx.lineWidth = currentSize * 3;
+            } else if (currentTool === 'spray') {
+                spray(startX, startY);
+            } else if (currentTool === 'blur') {
+                ctx.filter = 'blur(4px)';
+                ctx.beginPath(); ctx.moveTo(startX, startY);
+                ctx.strokeStyle = currentColor; ctx.lineWidth = currentSize;
+            } else if (currentTool === 'pixel') {
+                ctx.beginPath(); ctx.moveTo(startX, startY);
+                ctx.strokeStyle = currentColor; ctx.lineWidth = currentSize;
+                ctx.imageSmoothingEnabled = false;
+            } else if (currentTool === 'glitter') {
+                drawGlitter(startX, startY);
+            } else if (currentTool === 'fill') {
+                floodFill(Math.floor(startX), Math.floor(startY), hexToRgb(currentColor));
+                saveState(); isDrawing = false;
+            }
+
+            playSound(currentTool === 'spray' ? 'spray' : 'draw');
+        }
+
+        function draw(e) {
+            if (!isDrawing) return;
+            const pos = getPos(e);
+
+            if (['brush','pencil','neon','marker','eraser','blur','pixel'].includes(currentTool)) {
+                ctx.lineTo(pos.x, pos.y); ctx.stroke();
+            } else if (currentTool === 'spray') {
+                spray(pos.x, pos.y);
+            } else if (currentTool === 'glitter') {
+                drawGlitter(pos.x, pos.y);
+            }
+
+            startX = pos.x; startY = pos.y;
+        }
+
+        function stopDrawing() {
+            if (!isDrawing) return;
+            isDrawing = false;
+            ctx.shadowBlur = 0; ctx.filter = 'none'; ctx.globalAlpha = 1; ctx.imageSmoothingEnabled = true;
+            saveState();
+        }
+
+        // ==================== BRUSH EFFECTS ====================
+        function spray(x, y) {
+            ctx.fillStyle = currentColor;
+            const density = currentSize * 2, radius = currentSize * 2;
+            for (let i = 0; i < density; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const dist = Math.random() * radius;
+                const px = x + Math.cos(angle) * dist;
+                const py = y + Math.sin(angle) * dist;
+                ctx.globalAlpha = currentOpacity * 0.3;
+                ctx.beginPath(); ctx.arc(px, py, Math.random() * 2, 0, Math.PI * 2); ctx.fill();
+            }
+        }
+
+        function drawGlitter(x, y) {
+            const colors = ['#FFD700', '#FFA500', '#FF69B4', '#00CED1', '#FFF'];
+            for (let i = 0; i < 5; i++) {
+                const offsetX = (Math.random() - 0.5) * currentSize * 3;
+                const offsetY = (Math.random() - 0.5) * currentSize * 3;
+                ctx.fillStyle = colors[Math.floor(Math.random() * colors.length)];
+                ctx.globalAlpha = Math.random() * currentOpacity;
+                const size = Math.random() * 3 + 1;
+                ctx.beginPath(); ctx.arc(x + offsetX, y + offsetY, size, 0, Math.PI * 2); ctx.fill();
+            }
+        }
+
+        function floodFill(x, y, fillColor) {
+            const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            const data = imageData.data;
+            const w = canvas.width, h = canvas.height;
+            const targetIdx = (y * w + x) * 4;
+            const targetColor = [data[targetIdx], data[targetIdx+1], data[targetIdx+2], data[targetIdx+3]];
+
+            if (colorsMatch(targetColor, [fillColor.r, fillColor.g, fillColor.b, 255])) return;
+
+            const stack = [[x, y]];
+            while (stack.length) {
+                const [cx, cy] = stack.pop();
+                const idx = (cy * w + cx) * 4;
+                if (cx < 0 || cx >= w || cy < 0 || cy >= h) continue;
+                if (!colorsMatch([data[idx], data[idx+1], data[idx+2], data[idx+3]], targetColor)) continue;
+
+                data[idx] = fillColor.r; data[idx+1] = fillColor.g; data[idx+2] = fillColor.b; data[idx+3] = 255;
+                stack.push([cx+1, cy], [cx-1, cy], [cx, cy+1], [cx, cy-1]);
+            }
+            ctx.putImageData(imageData, 0, 0);
+        }
+
+        function colorsMatch(a, b) {
+            return Math.abs(a[0]-b[0]) < 5 && Math.abs(a[1]-b[1]) < 5 && Math.abs(a[2]-b[2]) < 5 && Math.abs(a[3]-b[3]) < 5;
+        }
+
+        function hexToRgb(hex) {
+            const r = parseInt(hex.slice(1,3), 16), g = parseInt(hex.slice(3,5), 16), b = parseInt(hex.slice(5,7), 16);
+            return {r, g, b};
+        }
+
+        // ==================== STICKERS & SHAPES ====================
+        function placeSticker(emoji) {
+            const x = canvas.width / 2;
+            const y = canvas.height / 2;
+
+            ctx.font = `${currentSize * 5}px Arial`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(emoji, x, y);
+
+            saveState();
+            playSound('click');
+            showToast('Nálepka pridaná!');
+        }
+
+        canvas.addEventListener('click', function(e) {
+            if (currentTool === 'shape') {
+                const pos = getPos(e);
+                drawShape(pos.x, pos.y);
+            }
+        });
+
+        function drawShape(x, y) {
+            ctx.strokeStyle = currentColor;
+            ctx.fillStyle = currentColor;
+            ctx.lineWidth = currentSize;
+            ctx.globalAlpha = currentOpacity;
+
+            const size = currentSize * 5;
+
+            ctx.beginPath();
+            switch(currentShape) {
+                case 'rect':
+                    ctx.strokeRect(x - size/2, y - size/2, size, size);
+                    break;
+                case 'circle':
+                    ctx.arc(x, y, size/2, 0, Math.PI * 2);
+                    ctx.stroke();
+                    break;
+                case 'triangle':
+                    ctx.moveTo(x, y - size/2);
+                    ctx.lineTo(x - size/2, y + size/2);
+                    ctx.lineTo(x + size/2, y + size/2);
+                    ctx.closePath();
+                    ctx.stroke();
+                    break;
+                case 'line':
+                    ctx.moveTo(x - size/2, y);
+                    ctx.lineTo(x + size/2, y);
+                    ctx.stroke();
+                    break;
+                case 'arrow':
+                    drawArrow(ctx, x - size/2, y, x + size/2, y);
+                    break;
+                case 'heart':
+                    drawHeart(ctx, x, y, size);
+                    break;
+                case 'star':
+                    drawStar(ctx, x, y, 5, size/2, size/4);
+                    break;
+            }
+
+            ctx.globalAlpha = 1;
+            saveState();
+            playSound('click');
+        }
+
+        function drawArrow(ctx, x1, y1, x2, y2) {
+            const headlen = currentSize * 3;
+            const angle = Math.atan2(y2 - y1, x2 - x1);
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.moveTo(x2, y2);
+            ctx.lineTo(x2 - headlen * Math.cos(angle - Math.PI / 6), y2 - headlen * Math.sin(angle - Math.PI / 6));
+            ctx.moveTo(x2, y2);
+            ctx.lineTo(x2 - headlen * Math.cos(angle + Math.PI / 6), y2 - headlen * Math.sin(angle + Math.PI / 6));
+            ctx.stroke();
+        }
+
+        function drawHeart(ctx, x, y, size) {
+            ctx.beginPath();
+            ctx.moveTo(x, y + size / 4);
+            ctx.bezierCurveTo(x, y, x - size / 2, y, x - size / 2, y + size / 4);
+            ctx.bezierCurveTo(x - size / 2, y + size / 2, x, y + size * 3 / 4, x, y + size);
+            ctx.bezierCurveTo(x, y + size * 3 / 4, x + size / 2, y + size / 2, x + size / 2, y + size / 4);
+            ctx.bezierCurveTo(x + size / 2, y, x, y, x, y + size / 4);
+            ctx.stroke();
+        }
+
+        function drawStar(ctx, cx, cy, spikes, outerRadius, innerRadius) {
+            let rot = Math.PI / 2 * 3;
+            let x = cx;
+            let y = cy;
+            let step = Math.PI / spikes;
+            ctx.moveTo(cx, cy - outerRadius);
+            for (let i = 0; i < spikes; i++) {
+                x = cx + Math.cos(rot) * outerRadius;
+                y = cy + Math.sin(rot) * outerRadius;
+                ctx.lineTo(x, y);
+                rot += step;
+                x = cx + Math.cos(rot) * innerRadius;
+                y = cy + Math.sin(rot) * innerRadius;
+                ctx.lineTo(x, y);
+                rot += step;
+            }
+            ctx.lineTo(cx, cy - outerRadius);
+            ctx.closePath();
+            ctx.stroke();
+        }
+
+        // ==================== TEXT ====================
+        function confirmText() {
+            const text = document.getElementById('textInput').value;
+            if (text && textPosition) {
+                ctx.font = `bold ${currentSize * 3}px Outfit, sans-serif`;
+                ctx.fillStyle = currentColor;
+                ctx.textAlign = 'left';
+                ctx.textBaseline = 'top';
+                ctx.globalAlpha = currentOpacity;
+                ctx.fillText(text, textPosition.x, textPosition.y);
+                ctx.globalAlpha = 1;
+                saveState();
+                playSound('click');
+            }
+            cancelText();
+        }
+
+        function cancelText() {
+            document.getElementById('textModal').classList.add('hidden');
+            document.getElementById('textInput').value = '';
+            textPosition = null;
+        }
+
+        // ==================== LAYERS ====================
+        function addLayer() {
+            layers.push({ name: 'Vrstva ' + (layers.length + 1), visible: true });
+            currentLayer = layers.length - 1;
+            updateLayersList();
+            playSound('click');
+        }
+
+        function updateLayersList() {
+            const list = document.getElementById('layersList');
+            list.innerHTML = '';
+            layers.forEach((layer, idx) => {
+                const div = document.createElement('div');
+                div.className = `layer-item p-2 rounded-lg flex items-center gap-2 ${idx === currentLayer ? 'active' : ''}`;
+                div.innerHTML = `
+                    <button onclick="toggleLayerVisibility(${idx})" class="w-6 h-6 flex items-center justify-center text-xs ${layer.visible ? 'text-white' : 'text-gray-600'}">
+                        <i class="fas fa-eye${layer.visible ? '' : '-slash'}"></i>
+                    </button>
+                    <span class="text-sm flex-1" onclick="selectLayer(${idx})">${layer.name}</span>
+                `;
+                list.appendChild(div);
+            });
+        }
+
+        function selectLayer(idx) {
+            currentLayer = idx;
+            updateLayersList();
+        }
+
+        function toggleLayerVisibility(idx) {
+            layers[idx].visible = !layers[idx].visible;
+            updateLayersList();
+        }
+
+        // ==================== UNDO/REDO ====================
+        function saveState() {
+            undoStack.push(ctx.getImageData(0, 0, canvas.width, canvas.height));
+            if (undoStack.length > 20) undoStack.shift();
+            redoStack = [];
+        }
+
+        function undo() {
+            if (undoStack.length === 0) return;
+            redoStack.push(ctx.getImageData(0, 0, canvas.width, canvas.height));
+            const state = undoStack.pop();
+            ctx.putImageData(state, 0, 0);
+            playSound('click');
+        }
+
+        function redo() {
+            if (redoStack.length === 0) return;
+            undoStack.push(ctx.getImageData(0, 0, canvas.width, canvas.height));
+            const state = redoStack.pop();
+            ctx.putImageData(state, 0, 0);
+            playSound('click');
+        }
+
+        function clearCanvas() {
+            ctx.fillStyle = document.getElementById('canvasContainer').style.background || '#0f0f1a';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            saveState();
+            playSound('click');
+            showToast('Plátno vymazané');
+        }
+
+        // ==================== ZOOM ====================
+        function zoomIn() {
+            zoom = Math.min(zoom + 0.1, 3);
+            applyZoom();
+        }
+
+        function zoomOut() {
+            zoom = Math.max(zoom - 0.1, 0.3);
+            applyZoom();
+        }
+
+        function resetZoom() {
+            zoom = 1;
+            applyZoom();
+        }
+
+        function applyZoom() {
+            canvas.style.transform = `scale(${zoom})`;
+            document.getElementById('zoomLevel').textContent = Math.round(zoom * 100) + '%';
+        }
+
+        // ==================== PROJECTS ====================
+        function newProject() {
+            if (confirm('Chceš uložiť aktuálny projekt pred vytvorením nového?')) {
+                saveProject();
+            }
+            ctx.fillStyle = document.getElementById('canvasContainer').style.background || '#0f0f1a';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            undoStack = [];
+            redoStack = [];
+            playSound('success');
+            showToast('Nový projekt vytvorený');
+        }
+
+        function saveProject() {
+            const projectData = {
+                id: Date.now(),
+                name: 'Projekt ' + new Date().toLocaleDateString(),
+                data: canvas.toDataURL(),
+                date: new Date().toISOString(),
+                userId: currentUser?.id || 'guest'
+            };
+
+            let projects = JSON.parse(localStorage.getItem('graffiti_projects') || '[]');
+            projects.push(projectData);
+            localStorage.setItem('graffiti_projects', JSON.stringify(projects));
+
+            // Update user projects
+            if (currentUser && !isGuest) {
+                const users = JSON.parse(localStorage.getItem('graffiti_users') || '[]');
+                const user = users.find(u => u.id === currentUser.id);
+                if (user) {
+                    user.projects.push(projectData.id);
+                    localStorage.setItem('graffiti_users', JSON.stringify(users));
+                    currentUser = user;
+                    localStorage.setItem('graffiti_user', JSON.stringify(user));
+                }
+            }
+
+            playSound('success');
+            showToast('Projekt uložený!');
+            updateStats();
+        }
+
+        function exportImage() {
+            const link = document.createElement('a');
+            link.download = 'graffiti_' + Date.now() + '.png';
+            link.href = canvas.toDataURL();
+            link.click();
+            playSound('success');
+            showToast('Obrázok stiahnutý!');
+        }
+
+        // ==================== COMMUNITY ====================
+        function addDemoPosts() {
+            const demoPosts = [
+                { id: 'demo1', title: 'Neónové mesto', author: 'StreetKing', avatar: 'S', date: '2026-04-20', likes: 42, image: generateDemoImage('#ff006e', '#8338ec'), tags: ['neon', 'city'], desc: 'Nočné graffiti v centre mesta' },
+                { id: 'demo2', title: 'Abstraktné vlny', author: 'ArtQueen', avatar: 'A', date: '2026-04-22', likes: 28, image: generateDemoImage('#3a86ff', '#06ffa5'), tags: ['abstract', 'waves'], desc: 'Experimentálne farby a tvary' },
+                { id: 'demo3', title: 'Street art 101', author: 'Newbie', avatar: 'N', date: '2026-04-24', likes: 15, image: generateDemoImage('#fb5607', '#ffbe0b'), tags: ['beginner', 'tutorial'], desc: 'Moje prvé graffiti!' },
+                { id: 'demo4', title: 'Digitálny svet', author: 'CyberPunk', avatar: 'C', date: '2026-04-25', likes: 56, image: generateDemoImage('#667eea', '#764ba2'), tags: ['digital', 'future'], desc: 'Cyberpunk štýl' }
+            ];
+            communityPosts = demoPosts;
+            localStorage.setItem('graffiti_community', JSON.stringify(communityPosts));
+        }
+
+        function generateDemoImage(color1, color2) {
+            const c = document.createElement('canvas');
+            c.width = 400; c.height = 300;
+            const x = c.getContext('2d');
+            const grd = x.createLinearGradient(0, 0, 400, 300);
+            grd.addColorStop(0, color1);
+            grd.addColorStop(1, color2);
+            x.fillStyle = grd;
+            x.fillRect(0, 0, 400, 300);
+            x.fillStyle = 'rgba(255,255,255,0.3)';
+            x.font = 'bold 30px Arial';
+            x.textAlign = 'center';
+            x.fillText('🎨 GRAFFITI', 200, 150);
+            return c.toDataURL();
+        }
+
+        function publishToCommunity() {
+            if (isGuest) {
+                showToast('Pre publikovanie sa musíš prihlásiť!', 'error');
+                return;
+            }
+            document.getElementById('publishPreview').src = canvas.toDataURL();
+            document.getElementById('publishModal').classList.remove('hidden');
+        }
+
+        function closePublishModal() {
+            document.getElementById('publishModal').classList.add('hidden');
+        }
+
+        function confirmPublish() {
+            const title = document.getElementById('publishTitle').value || 'Bez názvu';
+            const desc = document.getElementById('publishDesc').value || '';
+            const tags = document.getElementById('publishTags').value.split(',').map(t => t.trim()).filter(t => t);
+
+            const post = {
+                id: Date.now().toString(),
+                title,
+                desc,
+                author: currentUser.username,
+                avatar: currentUser.username.charAt(0).toUpperCase(),
+                date: new Date().toISOString().split('T')[0],
+                likes: 0,
+                image: canvas.toDataURL(),
+                tags,
+                userId: currentUser.id
+            };
+
+            communityPosts.unshift(post);
+            localStorage.setItem('graffiti_community', JSON.stringify(communityPosts));
+
+            // Update user shared count
+            const users = JSON.parse(localStorage.getItem('graffiti_users') || '[]');
+            const user = users.find(u => u.id === currentUser.id);
+            if (user) {
+                user.shared.push(post.id);
+                localStorage.setItem('graffiti_users', JSON.stringify(users));
+                currentUser = user;
+                localStorage.setItem('graffiti_user', JSON.stringify(user));
+            }
+
+            closePublishModal();
+            showToast('Dielo publikované do komunity!');
+            updateStats();
+        }
+
+        function showCommunity() {
+            toggleRightPanel();
+            document.getElementById('communityModal').classList.remove('hidden');
+            renderCommunity();
+        }
+
+        function closeCommunityModal() {
+            document.getElementById('communityModal').classList.add('hidden');
+        }
+
+        function filterCommunity() {
+            renderCommunity();
+        }
+
+        function renderCommunity() {
+            const filter = document.getElementById('communityFilter').value;
+            let posts = [...communityPosts];
+
+            if (filter === 'popular') {
+                posts.sort((a, b) => b.likes - a.likes);
+            } else if (filter === 'mine') {
+                if (isGuest) {
+                    showToast('Pre zobrazenie tvojich diel sa prihlás!', 'error');
+                    return;
+                }
+                posts = posts.filter(p => p.userId === currentUser.id);
+            } else {
+                posts.sort((a, b) => new Date(b.date) - new Date(a.date));
+            }
+
+            const grid = document.getElementById('communityGrid');
+            if (posts.length === 0) {
+                grid.innerHTML = '<div class="text-center text-gray-500 py-12 col-span-full"><i class="fas fa-images text-4xl mb-3"></i><p>Zatiaľ žiadne diela</p></div>';
+                return;
+            }
+
+            grid.innerHTML = posts.map(post => `
+                <div class="art-card glass rounded-2xl overflow-hidden" onclick="viewArt('${post.id}')">
+                    <div class="relative">
+                        <img src="${post.image}" class="w-full h-48 object-cover" alt="${post.title}">
+                        <div class="absolute top-2 right-2 bg-black/50 backdrop-blur rounded-full px-2 py-1 flex items-center gap-1 text-xs">
+                            <i class="fas fa-heart text-pink-400"></i> ${post.likes}
+                        </div>
+                    </div>
+                    <div class="p-4">
+                        <div class="flex items-center gap-2 mb-2">
+                            <div class="w-6 h-6 rounded-full gradient-bg flex items-center justify-center text-xs font-bold">${post.avatar}</div>
+                            <span class="text-sm text-gray-400">@${post.author}</span>
+                            <span class="text-xs text-gray-600 ml-auto">${post.date}</span>
+                        </div>
+                        <h3 class="font-bold mb-1">${post.title}</h3>
+                        <p class="text-xs text-gray-400 line-clamp-2">${post.desc}</p>
+                        <div class="flex flex-wrap gap-1 mt-2">
+                            ${post.tags.map(tag => `<span class="text-xs bg-white/5 px-2 py-0.5 rounded">#${tag}</span>`).join('')}
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function viewArt(id) {
+            const post = communityPosts.find(p => p.id === id);
+            if (!post) return;
+
+            viewedArt = post;
+            document.getElementById('viewArtImage').src = post.image;
+            document.getElementById('viewArtTitle').textContent = post.title;
+            document.getElementById('viewArtDesc').textContent = post.desc;
+            document.getElementById('viewArtAuthor').textContent = '@' + post.author;
+            document.getElementById('viewArtAvatar').textContent = post.avatar;
+            document.getElementById('viewArtDate').textContent = post.date;
+            document.getElementById('viewArtTags').innerHTML = post.tags.map(tag => `<span class="bg-white/5 px-3 py-1 rounded-full text-sm">#${tag}</span>`).join('');
+
+            const likeBtn = document.getElementById('likeBtn');
+            likeBtn.innerHTML = likedPosts.has(post.id) ? '<i class="fas fa-heart text-pink-400"></i>' : '<i class="far fa-heart"></i>';
+
+            document.getElementById('viewArtModal').classList.remove('hidden');
+        }
+
+        function closeViewArtModal() {
+            document.getElementById('viewArtModal').classList.add('hidden');
+        }
+
+        function downloadViewedArt() {
+            if (!viewedArt) return;
+            const link = document.createElement('a');
+            link.download = viewedArt.title + '.png';
+            link.href = viewedArt.image;
+            link.click();
+            showToast('Dielo stiahnuté!');
+        }
+
+        function remixArt() {
+            if (!viewedArt) return;
+            const img = new Image();
+            img.onload = () => {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                saveState();
+                closeViewArtModal();
+                closeCommunityModal();
+                showToast('Dielo načítané do editora! Uprav ho a vytvor remix.');
+            };
+            img.src = viewedArt.image;
+        }
+
+        function likeArt() {
+            if (!viewedArt) return;
+            const likeBtn = document.getElementById('likeBtn');
+
+            if (likedPosts.has(viewedArt.id)) {
+                likedPosts.delete(viewedArt.id);
+                viewedArt.likes--;
+                likeBtn.innerHTML = '<i class="far fa-heart"></i>';
+            } else {
+                likedPosts.add(viewedArt.id);
+                viewedArt.likes++;
+                likeBtn.innerHTML = '<i class="fas fa-heart text-pink-400"></i>';
+                showToast('Páči sa mi! ❤️');
+            }
+
+            localStorage.setItem('graffiti_community', JSON.stringify(communityPosts));
+            renderCommunity();
+        }
+
+        // ==================== MY PROJECTS ====================
+        function showMyProjects() {
+            toggleRightPanel();
+            document.getElementById('myProjectsModal').classList.remove('hidden');
+            renderMyProjects();
+        }
+
+        function closeMyProjectsModal() {
+            document.getElementById('myProjectsModal').classList.add('hidden');
+        }
+
+        function renderMyProjects() {
+            const projects = JSON.parse(localStorage.getItem('graffiti_projects') || '[]');
+            const myProjects = projects.filter(p => p.userId === (currentUser?.id || 'guest'));
+
+            const grid = document.getElementById('myProjectsGrid');
+            if (myProjects.length === 0) {
+                grid.innerHTML = '<div class="text-center text-gray-500 py-12 col-span-full"><i class="fas fa-folder-open text-4xl mb-3"></i><p>Zatiaľ žiadne projekty</p></div>';
+                return;
+            }
+
+            grid.innerHTML = myProjects.map(p => `
+                <div class="art-card glass rounded-2xl overflow-hidden">
+                    <img src="${p.data}" class="w-full h-48 object-cover cursor-pointer" onclick="loadProject(${p.id})" alt="${p.name}">
+                    <div class="p-4">
+                        <h3 class="font-bold mb-1">${p.name}</h3>
+                        <p class="text-xs text-gray-400">${new Date(p.date).toLocaleDateString()}</p>
+                        <div class="flex gap-2 mt-3">
+                            <button onclick="loadProject(${p.id})" class="flex-1 py-2 rounded-lg bg-white/5 hover:bg-white/10 text-sm transition">Načítať</button>
+                            <button onclick="deleteProject(${p.id})" class="px-3 py-2 rounded-lg bg-red-500/20 hover:bg-red-500/30 text-red-400 text-sm transition"><i class="fas fa-trash"></i></button>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function loadProject(id) {
+            const projects = JSON.parse(localStorage.getItem('graffiti_projects') || '[]');
+            const project = projects.find(p => p.id === id);
+            if (project) {
+                const img = new Image();
+                img.onload = () => {
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                    ctx.drawImage(img, 0, 0);
+                    saveState();
+                };
+                img.src = project.data;
+                closeMyProjectsModal();
+                showToast('Projekt načítaný!');
+            }
+        }
+
+        function deleteProject(id) {
+            let projects = JSON.parse(localStorage.getItem('graffiti_projects') || '[]');
+            projects = projects.filter(p => p.id !== id);
+            localStorage.setItem('graffiti_projects', JSON.stringify(projects));
+            renderMyProjects();
+            updateStats();
+            showToast('Projekt zmazaný');
+        }
+
+        // ==================== SETTINGS ====================
+        function showSettings() {
+            toggleRightPanel();
+            document.getElementById('settingsModal').classList.remove('hidden');
+        }
+
+        function closeSettingsModal() {
+            document.getElementById('settingsModal').classList.add('hidden');
+        }
+
+        function toggleSettingSound() {
+            document.getElementById('settingsSound').classList.toggle('active');
+            toggleSound();
+        }
+
+        function toggleSettingTheme() {
+            document.getElementById('settingsTheme').classList.toggle('active');
+        }
+
+        function toggleSettingNotif() {
+            document.getElementById('settingsNotif').classList.toggle('active');
+        }
+
+        function toggleSettingAutosave() {
+            document.getElementById('settingsAutosave').classList.toggle('active');
+        }
+
+        // ==================== NOTIFICATIONS ====================
+        function showNotifications() {
+            toggleRightPanel();
+            showToast('Notifikácie: Žiadne nové');
+        }
+
+        // ==================== TOGGLE FUNCTIONS ====================
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            document.getElementById('soundIcon').className = soundEnabled ? 'fas fa-volume-up text-blue-400 w-5' : 'fas fa-volume-mute text-gray-400 w-5';
+            document.getElementById('soundTogglePanel').classList.toggle('active', soundEnabled);
+        }
+
+        function toggleTheme() {
+            document.getElementById('themeTogglePanel').classList.toggle('active');
+        }
+
+        function toggleLeftSidebar() {
+            document.getElementById('leftSidebar').classList.toggle('hidden');
+        }
+
+        // ==================== STATS ====================
+        function updateStats() {
+            const projects = JSON.parse(localStorage.getItem('graffiti_projects') || '[]');
+            const myProjects = projects.filter(p => p.userId === (currentUser?.id || 'guest'));
+            const shared = currentUser?.shared?.length || 0;
+
+            document.getElementById('statProjects').textContent = myProjects.length;
+            document.getElementById('statShared').textContent = shared;
+            document.getElementById('myProjectsCount').textContent = myProjects.length;
+            document.getElementById('communityCount').textContent = communityPosts.length;
+        }
+
+        // ==================== TOAST ====================
+        function showToast(msg, type = 'success') {
+            const toast = document.getElementById('toast');
+            const toastMsg = document.getElementById('toastMsg');
+            toastMsg.textContent = msg;
+            toast.querySelector('i').className = type === 'error' ? 'fas fa-exclamation-circle text-red-400' : 'fas fa-check-circle text-green-400';
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 3000);
+        }
+
+        // Keyboard shortcuts
+        document.addEventListener('keydown', (e) => {
+            if (e.ctrlKey || e.metaKey) {
+                if (e.key === 'z') { e.preventDefault(); undo(); }
+                if (e.key === 'y') { e.preventDefault(); redo(); }
+                if (e.key === 's') { e.preventDefault(); saveProject(); }
+            }
+        });
+    </script>
+</body>
+</html>
